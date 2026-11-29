@@ -20,6 +20,8 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
 
     Optional<Message> findFirstByChannelIdOrderByCreatedAtDesc(UUID channelId);
 
+    Optional<Message> findFirstByBroadcastIdOrderByCreatedAtDesc(UUID broadcastId);
+
     @Query("SELECT m FROM Message m LEFT JOIN FETCH m.sender WHERE m.conversationId = :conversationId AND m.createdAt < :timestamp ORDER BY m.createdAt DESC")
     List<Message> findByConversationIdAndCreatedAtBefore(
             @Param("conversationId") UUID conversationId, 
@@ -55,4 +57,10 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
 
     @Query("SELECT COUNT(m) FROM Message m WHERE m.channelId = :channelId AND m.senderId <> :userId AND m.createdAt > :since")
     long countUnreadChannelMessages(@Param("channelId") UUID channelId, @Param("userId") UUID userId, @Param("since") LocalDateTime since);
+
+    @Query("SELECT m FROM Message m LEFT JOIN FETCH m.sender WHERE m.broadcastId = :broadcastId AND m.createdAt < :timestamp ORDER BY m.createdAt DESC")
+    List<Message> findByBroadcastIdAndCreatedAtBefore(
+            @Param("broadcastId") UUID broadcastId,
+            @Param("timestamp") LocalDateTime timestamp,
+            Pageable pageable);
 }

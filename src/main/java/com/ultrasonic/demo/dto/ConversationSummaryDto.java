@@ -13,9 +13,11 @@ public class ConversationSummaryDto {
     private String avatarLetter;
     private boolean isGroup;
     private boolean isChannel;
+    private boolean isBroadcast;
     private String description;
     private UUID createdBy;
     private long subscriberCount;
+    private long memberCount;
     private long unreadCount;
     private boolean unread;
 }

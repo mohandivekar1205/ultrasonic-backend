@@ -4,6 +4,7 @@ import com.ultrasonic.demo.dto.ConversationSummaryDto;
 import com.ultrasonic.demo.dto.CreateConversationRequest;
 import com.ultrasonic.demo.dto.CreateMessageRequest;
 import com.ultrasonic.demo.dto.MessageResponseDto;
+import com.ultrasonic.demo.entity.Broadcast;
 import com.ultrasonic.demo.entity.Channel;
 import com.ultrasonic.demo.entity.ChannelSubscriber;
 import com.ultrasonic.demo.entity.Conversation;
@@ -11,6 +12,8 @@ import com.ultrasonic.demo.entity.Group;
 import com.ultrasonic.demo.entity.GroupMember;
 import com.ultrasonic.demo.entity.Message;
 import com.ultrasonic.demo.entity.User;
+import com.ultrasonic.demo.repository.BroadcastMemberRepository;
+import com.ultrasonic.demo.repository.BroadcastRepository;
 import com.ultrasonic.demo.repository.ChannelRepository;
 import com.ultrasonic.demo.repository.ChannelSubscriberRepository;
 import com.ultrasonic.demo.repository.ConversationRepository;
@@ -57,6 +60,12 @@ public class ChatService {
 
     @Autowired
     private ChannelSubscriberRepository channelSubscriberRepository;
+
+    @Autowired
+    private BroadcastRepository broadcastRepository;
+
+    @Autowired
+    private BroadcastMemberRepository broadcastMemberRepository;
 
     private User getCurrentUser() {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -214,6 +223,39 @@ public class ChatService {
             }
         }
 
+        // User's Broadcast Lists
+        List<Broadcast> broadcasts = broadcastRepository.findByCreatedByOrderByCreatedAtDesc(currentUser.getId());
+        for (Broadcast b : broadcasts) {
+            ConversationSummaryDto dto = new ConversationSummaryDto();
+            dto.setId(b.getId());
+            dto.setGroup(false);
+            dto.setChannel(false);
+            dto.setBroadcast(true);
+            dto.setCreatedBy(b.getCreatedBy());
+            dto.setMemberCount(broadcastMemberRepository.countByBroadcastId(b.getId()));
+            dto.setOtherUsername(b.getName());
+            dto.setOtherDisplayName(b.getName());
+            dto.setAvatarLetter(b.getName().substring(0, 1).toUpperCase());
+
+            Message last = messageRepository.findFirstByBroadcastIdOrderByCreatedAtDesc(b.getId()).orElse(null);
+            if (last != null) {
+                dto.setLastMessage(last.getContent());
+                long time = last.getCreatedAt() != null
+                        ? last.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                        : System.currentTimeMillis();
+                dto.setLastMessageTime(time);
+            } else {
+                dto.setLastMessage(dto.getMemberCount() + " recipients");
+                long createdTime = b.getCreatedAt() != null
+                        ? b.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                        : 0L;
+                dto.setLastMessageTime(createdTime);
+            }
+            dto.setUnreadCount(0);
+            dto.setUnread(false);
+            allSummaries.add(dto);
+        }
+
         allSummaries.sort((a, b) -> {
             long t1 = a.getLastMessageTime() != null ? a.getLastMessageTime() : 0L;
             long t2 = b.getLastMessageTime() != null ? b.getLastMessageTime() : 0L;
@@ -299,6 +341,7 @@ public class ChatService {
                 .conversationId(m.getConversationId())
                 .groupId(m.getGroupId())
                 .channelId(m.getChannelId())
+                .broadcastId(m.getBroadcastId())
                 .senderId(m.getSenderId())
                 .senderUsername(senderUsername)
                 .senderDisplayName(senderDisplayName)

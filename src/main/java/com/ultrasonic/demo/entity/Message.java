@@ -31,6 +31,9 @@ public class Message implements Persistable<UUID> {
     @Column(name = "channel_id")
     private UUID channelId;
 
+    @Column(name = "broadcast_id")
+    private UUID broadcastId;
+
     @Column(name = "sender_id", nullable = false)
     private UUID senderId;
 
@@ -45,6 +48,10 @@ public class Message implements Persistable<UUID> {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "channel_id", insertable = false, updatable = false)
     private Channel channel;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "broadcast_id", insertable = false, updatable = false)
+    private Broadcast broadcast;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "sender_id", insertable = false, updatable = false)
@@ -93,9 +100,10 @@ public class Message implements Persistable<UUID> {
     private void validateTarget() {
         int targets = (conversationId != null ? 1 : 0)
                 + (groupId != null ? 1 : 0)
-                + (channelId != null ? 1 : 0);
+                + (channelId != null ? 1 : 0)
+                + (broadcastId != null ? 1 : 0);
         if (targets != 1) {
-            throw new IllegalStateException("Violation of chk_msg_target: Message must belong to either a conversation, a group, OR a channel.");
+            throw new IllegalStateException("Violation of chk_msg_target: Message must belong to either a conversation, a group, a channel, OR a broadcast.");
         }
     }
 }
