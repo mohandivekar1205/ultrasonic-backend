@@ -6,6 +6,7 @@ import java.util.UUID;
 @Data
 public class ConversationSummaryDto {
     private UUID id;
+    private UUID otherUserId;
     private String otherUsername;
     private String otherDisplayName;
     private String lastMessage;

@@ -110,6 +110,7 @@ public class ChatService {
             dto.setGroup(false);
 
             UUID otherUserId = c.getUserAId().equals(currentUser.getId()) ? c.getUserBId() : c.getUserAId();
+            dto.setOtherUserId(otherUserId);
             User otherUser = userRepository.findById(otherUserId).orElse(null);
 
             if (otherUser != null) {
