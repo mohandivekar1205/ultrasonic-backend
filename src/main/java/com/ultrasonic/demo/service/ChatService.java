@@ -4,11 +4,15 @@ import com.ultrasonic.demo.dto.ConversationSummaryDto;
 import com.ultrasonic.demo.dto.CreateConversationRequest;
 import com.ultrasonic.demo.dto.CreateMessageRequest;
 import com.ultrasonic.demo.dto.MessageResponseDto;
+import com.ultrasonic.demo.entity.Channel;
+import com.ultrasonic.demo.entity.ChannelSubscriber;
 import com.ultrasonic.demo.entity.Conversation;
 import com.ultrasonic.demo.entity.Group;
 import com.ultrasonic.demo.entity.GroupMember;
 import com.ultrasonic.demo.entity.Message;
 import com.ultrasonic.demo.entity.User;
+import com.ultrasonic.demo.repository.ChannelRepository;
+import com.ultrasonic.demo.repository.ChannelSubscriberRepository;
 import com.ultrasonic.demo.repository.ConversationRepository;
 import com.ultrasonic.demo.repository.GroupMemberRepository;
 import com.ultrasonic.demo.repository.GroupRepository;
@@ -47,6 +51,12 @@ public class ChatService {
 
     @Autowired
     private GroupMemberRepository groupMemberRepository;
+
+    @Autowired
+    private ChannelRepository channelRepository;
+
+    @Autowired
+    private ChannelSubscriberRepository channelSubscriberRepository;
 
     private User getCurrentUser() {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -162,6 +172,48 @@ public class ChatService {
             }
         }
 
+        // Subscribed Channels
+        List<ChannelSubscriber> channelSubs = channelSubscriberRepository.findByUserId(currentUser.getId());
+        for (ChannelSubscriber cs : channelSubs) {
+            Channel ch = channelRepository.findById(cs.getChannelId()).orElse(null);
+            if (ch != null) {
+                ConversationSummaryDto dto = new ConversationSummaryDto();
+                dto.setId(ch.getId());
+                dto.setGroup(false);
+                dto.setChannel(true);
+                dto.setDescription(ch.getDescription());
+                dto.setCreatedBy(ch.getCreatedBy());
+                dto.setSubscriberCount(channelSubscriberRepository.countByChannelId(ch.getId()));
+                dto.setOtherUsername(ch.getName());
+                dto.setOtherDisplayName(ch.getName());
+                dto.setAvatarLetter(ch.getName().substring(0, 1).toUpperCase());
+
+                Message last = messageRepository.findFirstByChannelIdOrderByCreatedAtDesc(ch.getId()).orElse(null);
+                if (last != null) {
+                    dto.setLastMessage(last.getContent());
+                    long time = last.getCreatedAt() != null
+                        ? last.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                        : System.currentTimeMillis();
+                    dto.setLastMessageTime(time);
+                } else {
+                    dto.setLastMessage(ch.getDescription() != null && !ch.getDescription().isEmpty()
+                            ? ch.getDescription()
+                            : "Channel created");
+                    long createdTime = ch.getCreatedAt() != null
+                            ? ch.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                            : 0L;
+                    dto.setLastMessageTime(createdTime);
+                }
+                LocalDateTime lastRead = cs.getLastReadAt() != null
+                        ? cs.getLastReadAt()
+                        : (cs.getSubscribedAt() != null ? cs.getSubscribedAt() : LocalDateTime.of(1970, 1, 1, 0, 0));
+                long unreadCount = messageRepository.countUnreadChannelMessages(ch.getId(), currentUser.getId(), lastRead);
+                dto.setUnreadCount(unreadCount);
+                dto.setUnread(unreadCount > 0);
+                allSummaries.add(dto);
+            }
+        }
+
         allSummaries.sort((a, b) -> {
             long t1 = a.getLastMessageTime() != null ? a.getLastMessageTime() : 0L;
             long t2 = b.getLastMessageTime() != null ? b.getLastMessageTime() : 0L;
@@ -246,6 +298,7 @@ public class ChatService {
                 .content(m.getContent())
                 .conversationId(m.getConversationId())
                 .groupId(m.getGroupId())
+                .channelId(m.getChannelId())
                 .senderId(m.getSenderId())
                 .senderUsername(senderUsername)
                 .senderDisplayName(senderDisplayName)

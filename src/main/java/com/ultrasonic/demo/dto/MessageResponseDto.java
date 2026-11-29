@@ -16,6 +16,7 @@ public class MessageResponseDto {
     private String content;
     private UUID conversationId;
     private UUID groupId;
+    private UUID channelId;
     private UUID senderId;
     private String senderUsername;
     private String senderDisplayName;

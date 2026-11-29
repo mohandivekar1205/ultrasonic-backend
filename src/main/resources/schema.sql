@@ -65,7 +65,32 @@ CREATE TABLE IF NOT EXISTS public.group_members (
 );
 CREATE INDEX IF NOT EXISTS idx_gm_user ON public.group_members(user_id);
 
--- 6. MESSAGES
+-- 6. CHANNELS (one-way broadcast)
+CREATE TABLE IF NOT EXISTS public.channels (
+    id UUID PRIMARY KEY,
+    created_at TIMESTAMP(6) DEFAULT now(),
+    created_by UUID,
+    name VARCHAR(100) NOT NULL,
+    description VARCHAR(500),
+    CONSTRAINT fk_channels_creator
+        FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL
+);
+
+-- 7. CHANNEL SUBSCRIBERS
+CREATE TABLE IF NOT EXISTS public.channel_subscribers (
+    channel_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    subscribed_at TIMESTAMP(6) DEFAULT now(),
+    last_read_at TIMESTAMP(6),
+    PRIMARY KEY (channel_id, user_id),
+    CONSTRAINT fk_cs_channel
+        FOREIGN KEY (channel_id) REFERENCES public.channels(id) ON DELETE CASCADE,
+    CONSTRAINT fk_cs_user
+        FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_cs_user ON public.channel_subscribers(user_id);
+
+-- 8. MESSAGES
 CREATE TABLE IF NOT EXISTS public.messages (
     id UUID PRIMARY KEY,
     content VARCHAR NOT NULL,
@@ -73,6 +98,7 @@ CREATE TABLE IF NOT EXISTS public.messages (
     created_at TIMESTAMP(6) DEFAULT now(),
     delivery_status VARCHAR(20),
     group_id UUID,
+    channel_id UUID,
     media_checksum VARCHAR(64),
     media_file_name VARCHAR(255),
     media_mime_type VARCHAR(100),
@@ -83,14 +109,18 @@ CREATE TABLE IF NOT EXISTS public.messages (
         FOREIGN KEY (conversation_id) REFERENCES public.conversations(id) ON DELETE CASCADE,
     CONSTRAINT fk_msg_group
         FOREIGN KEY (group_id) REFERENCES public.groups(id) ON DELETE CASCADE,
+    CONSTRAINT fk_msg_channel
+        FOREIGN KEY (channel_id) REFERENCES public.channels(id) ON DELETE CASCADE,
     CONSTRAINT fk_msg_sender
         FOREIGN KEY (sender_id) REFERENCES public.users(id),
-    -- a message belongs to exactly one target: a conversation OR a group
+    -- a message belongs to exactly one target: a conversation, a group, OR a channel
     CONSTRAINT chk_msg_target CHECK (
-        (conversation_id IS NOT NULL AND group_id IS NULL) OR
-        (conversation_id IS NULL AND group_id IS NOT NULL)
+        (conversation_id IS NOT NULL AND group_id IS NULL AND channel_id IS NULL) OR
+        (conversation_id IS NULL AND group_id IS NOT NULL AND channel_id IS NULL) OR
+        (conversation_id IS NULL AND group_id IS NULL AND channel_id IS NOT NULL)
     )
 );
-CREATE INDEX IF NOT EXISTS idx_msg_conv_time  ON public.messages(conversation_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_msg_group_time ON public.messages(group_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_msg_sender     ON public.messages(sender_id);
+CREATE INDEX IF NOT EXISTS idx_msg_conv_time    ON public.messages(conversation_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_msg_group_time   ON public.messages(group_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_msg_channel_time ON public.messages(channel_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_msg_sender       ON public.messages(sender_id);

@@ -12,6 +12,10 @@ public class ConversationSummaryDto {
     private Long lastMessageTime;
     private String avatarLetter;
     private boolean isGroup;
+    private boolean isChannel;
+    private String description;
+    private UUID createdBy;
+    private long subscriberCount;
     private long unreadCount;
     private boolean unread;
 }
