@@ -12,10 +12,12 @@ import com.ultrasonic.demo.entity.Group;
 import com.ultrasonic.demo.entity.GroupMember;
 import com.ultrasonic.demo.entity.Message;
 import com.ultrasonic.demo.entity.User;
+import com.ultrasonic.demo.repository.BlockedUserRepository;
 import com.ultrasonic.demo.repository.BroadcastMemberRepository;
 import com.ultrasonic.demo.repository.BroadcastRepository;
 import com.ultrasonic.demo.repository.ChannelRepository;
 import com.ultrasonic.demo.repository.ChannelSubscriberRepository;
+import com.ultrasonic.demo.repository.ChatRequestRepository;
 import com.ultrasonic.demo.repository.ConversationRepository;
 import com.ultrasonic.demo.repository.GroupMemberRepository;
 import com.ultrasonic.demo.repository.GroupRepository;
@@ -66,6 +68,12 @@ public class ChatService {
 
     @Autowired
     private BroadcastMemberRepository broadcastMemberRepository;
+
+    @Autowired
+    private ChatRequestRepository chatRequestRepository;
+
+    @Autowired
+    private BlockedUserRepository blockedUserRepository;
 
     private User getCurrentUser() {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -154,6 +162,8 @@ public class ChatService {
                 ConversationSummaryDto dto = new ConversationSummaryDto();
                 dto.setId(g.getId());
                 dto.setGroup(true);
+                dto.setDescription(g.getDescription());
+                dto.setCreatedBy(g.getCreatedBy());
                 dto.setOtherUsername(g.getName());
                 dto.setOtherDisplayName(g.getName());
                 dto.setAvatarLetter(g.getName().substring(0, 1).toUpperCase());
@@ -232,6 +242,7 @@ public class ChatService {
             dto.setGroup(false);
             dto.setChannel(false);
             dto.setBroadcast(true);
+            dto.setDescription(b.getDescription());
             dto.setCreatedBy(b.getCreatedBy());
             dto.setMemberCount(broadcastMemberRepository.countByBroadcastId(b.getId()));
             dto.setOtherUsername(b.getName());
@@ -268,6 +279,14 @@ public class ChatService {
     @Transactional
     public MessageResponseDto createMessage(UUID conversationId, CreateMessageRequest request) {
         User sender = getCurrentUser();
+        Conversation conv = conversationRepository.findById(conversationId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found"));
+        if (blockedUserRepository.existsBlockBetween(conv.getUserAId(), conv.getUserBId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot send message: user is blocked");
+        }
+        if (!chatRequestRepository.existsAcceptedBetween(conv.getUserAId(), conv.getUserBId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Chat request must be accepted before messaging");
+        }
         Message message = new Message();
         if (request.getId() != null) {
             message.setId(request.getId());

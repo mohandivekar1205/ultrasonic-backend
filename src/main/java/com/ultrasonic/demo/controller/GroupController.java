@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -22,7 +23,19 @@ public class GroupController {
 
     @PostMapping
     public ResponseEntity<Group> createGroup(@RequestBody CreateGroupRequest request) {
-        return ResponseEntity.ok(groupService.createGroup(request.getName(), request.getMemberIds()));
+        return ResponseEntity.ok(groupService.createGroup(request.getName(), request.getDescription(), request.getMemberIds()));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<Map<String, Object>> getGroupDetails(@PathVariable UUID id) {
+        return ResponseEntity.ok(groupService.getGroupDetails(id));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<Map<String, Object>> updateGroup(
+            @PathVariable UUID id,
+            @RequestBody CreateGroupRequest request) {
+        return ResponseEntity.ok(groupService.updateGroup(id, request.getName(), request.getDescription(), request.getMemberIds()));
     }
 
     @PostMapping("/{id}/members")
@@ -59,9 +72,12 @@ public class GroupController {
 
 class CreateGroupRequest {
     private String name;
+    private String description;
     private List<UUID> memberIds;
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
     public List<UUID> getMemberIds() { return memberIds; }
     public void setMemberIds(List<UUID> memberIds) { this.memberIds = memberIds; }
 }

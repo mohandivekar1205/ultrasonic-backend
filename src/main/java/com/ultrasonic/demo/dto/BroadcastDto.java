@@ -14,6 +14,7 @@ import java.util.UUID;
 public class BroadcastDto {
     private UUID id;
     private String name;
+    private String description;
     private UUID createdBy;
     private long memberCount;
     private String avatarLetter;

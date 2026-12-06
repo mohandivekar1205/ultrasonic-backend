@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS public.groups (
     created_at TIMESTAMP(6) DEFAULT now(),
     created_by UUID,
     name VARCHAR(100) NOT NULL,
+    description VARCHAR(500),
     CONSTRAINT fk_groups_creator
         FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL
 );
@@ -96,6 +97,7 @@ CREATE TABLE IF NOT EXISTS public.broadcasts (
     created_at TIMESTAMP(6) DEFAULT now(),
     created_by UUID,
     name VARCHAR(100) NOT NULL,
+    description VARCHAR(500),
     CONSTRAINT fk_broadcasts_creator
         FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL
 );
@@ -113,7 +115,37 @@ CREATE TABLE IF NOT EXISTS public.broadcast_members (
 );
 CREATE INDEX IF NOT EXISTS idx_bm_user ON public.broadcast_members(user_id);
 
--- 10. MESSAGES
+-- 10. CHAT REQUESTS (1:1 messaging permission)
+CREATE TABLE IF NOT EXISTS public.chat_requests (
+    id UUID PRIMARY KEY,
+    sender_id UUID NOT NULL,
+    receiver_id UUID NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    created_at TIMESTAMP(6) DEFAULT now(),
+    updated_at TIMESTAMP(6) DEFAULT now(),
+    CONSTRAINT fk_cr_sender FOREIGN KEY (sender_id) REFERENCES public.users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_cr_receiver FOREIGN KEY (receiver_id) REFERENCES public.users(id) ON DELETE CASCADE,
+    CONSTRAINT chk_cr_not_self CHECK (sender_id <> receiver_id),
+    CONSTRAINT uq_cr_pair UNIQUE (sender_id, receiver_id)
+);
+CREATE INDEX IF NOT EXISTS idx_cr_receiver_status ON public.chat_requests(receiver_id, status);
+CREATE INDEX IF NOT EXISTS idx_cr_sender_status   ON public.chat_requests(sender_id, status);
+
+-- 10b. BLOCKED USERS
+CREATE TABLE IF NOT EXISTS public.blocked_users (
+    id UUID PRIMARY KEY,
+    blocker_id UUID NOT NULL,
+    blocked_id UUID NOT NULL,
+    created_at TIMESTAMP(6) DEFAULT now(),
+    CONSTRAINT fk_bu_blocker FOREIGN KEY (blocker_id) REFERENCES public.users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_bu_blocked FOREIGN KEY (blocked_id) REFERENCES public.users(id) ON DELETE CASCADE,
+    CONSTRAINT chk_bu_not_self CHECK (blocker_id <> blocked_id),
+    CONSTRAINT uq_bu_pair UNIQUE (blocker_id, blocked_id)
+);
+CREATE INDEX IF NOT EXISTS idx_bu_blocker ON public.blocked_users(blocker_id);
+CREATE INDEX IF NOT EXISTS idx_bu_blocked ON public.blocked_users(blocked_id);
+
+-- 11. MESSAGES
 CREATE TABLE IF NOT EXISTS public.messages (
     id UUID PRIMARY KEY,
     content VARCHAR NOT NULL,

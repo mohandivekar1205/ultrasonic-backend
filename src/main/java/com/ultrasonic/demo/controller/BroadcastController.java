@@ -21,7 +21,19 @@ public class BroadcastController {
 
     @PostMapping
     public ResponseEntity<BroadcastDto> createBroadcast(@RequestBody CreateBroadcastRequest request) {
-        return ResponseEntity.ok(broadcastService.createBroadcast(request.getName(), request.getMemberIds()));
+        return ResponseEntity.ok(broadcastService.createBroadcast(request.getName(), request.getDescription(), request.getMemberIds()));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<BroadcastDto> getBroadcastDetails(@PathVariable UUID id) {
+        return ResponseEntity.ok(broadcastService.getBroadcastDetails(id));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<BroadcastDto> updateBroadcast(
+            @PathVariable UUID id,
+            @RequestBody CreateBroadcastRequest request) {
+        return ResponseEntity.ok(broadcastService.updateBroadcast(id, request.getName(), request.getDescription(), request.getMemberIds()));
     }
 
     @GetMapping("/{id}/members")
@@ -47,10 +59,13 @@ public class BroadcastController {
 
 class CreateBroadcastRequest {
     private String name;
+    private String description;
     private List<UUID> memberIds;
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
     public List<UUID> getMemberIds() { return memberIds; }
     public void setMemberIds(List<UUID> memberIds) { this.memberIds = memberIds; }
 }

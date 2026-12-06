@@ -25,7 +25,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -53,7 +55,7 @@ public class BroadcastService {
     }
 
     @Transactional
-    public BroadcastDto createBroadcast(String name, List<UUID> memberIds) {
+    public BroadcastDto createBroadcast(String name, String description, List<UUID> memberIds) {
         if (name == null || name.trim().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Broadcast name is required");
         }
@@ -61,6 +63,7 @@ public class BroadcastService {
 
         Broadcast broadcast = new Broadcast();
         broadcast.setName(name.trim());
+        broadcast.setDescription(description != null ? description.trim() : null);
         broadcast.setCreatedBy(currentUser.getId());
         broadcast = broadcastRepository.save(broadcast);
 
@@ -70,6 +73,59 @@ public class BroadcastService {
                     BroadcastMember bm = new BroadcastMember();
                     bm.setBroadcastId(broadcast.getId());
                     bm.setUserId(memberId);
+                    broadcastMemberRepository.save(bm);
+                }
+            }
+        }
+
+        return mapToDto(broadcast);
+    }
+
+    public BroadcastDto getBroadcastDetails(UUID broadcastId) {
+        User currentUser = getCurrentUser();
+        Broadcast broadcast = broadcastRepository.findById(broadcastId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Broadcast not found"));
+        if (broadcast.getCreatedBy() == null || !broadcast.getCreatedBy().equals(currentUser.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not authorized to view this broadcast");
+        }
+        return mapToDto(broadcast);
+    }
+
+    @Transactional
+    public BroadcastDto updateBroadcast(UUID broadcastId, String name, String description, List<UUID> memberIds) {
+        User currentUser = getCurrentUser();
+        Broadcast broadcast = broadcastRepository.findById(broadcastId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Broadcast not found"));
+        if (broadcast.getCreatedBy() == null || !broadcast.getCreatedBy().equals(currentUser.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the broadcast creator can edit this broadcast");
+        }
+
+        if (name != null && !name.trim().isEmpty()) {
+            broadcast.setName(name.trim());
+        }
+        if (description != null) {
+            broadcast.setDescription(description.trim());
+        }
+        broadcast = broadcastRepository.save(broadcast);
+
+        if (memberIds != null) {
+            Set<UUID> desired = new HashSet<>(memberIds);
+            desired.remove(currentUser.getId());
+
+            List<BroadcastMember> currentMembers = broadcastMemberRepository.findByBroadcastId(broadcastId);
+            Set<UUID> currentIds = new HashSet<>();
+            for (BroadcastMember bm : currentMembers) {
+                currentIds.add(bm.getUserId());
+                if (!desired.contains(bm.getUserId())) {
+                    broadcastMemberRepository.delete(bm);
+                }
+            }
+
+            for (UUID uid : desired) {
+                if (uid != null && !currentIds.contains(uid)) {
+                    BroadcastMember bm = new BroadcastMember();
+                    bm.setBroadcastId(broadcastId);
+                    bm.setUserId(uid);
                     broadcastMemberRepository.save(bm);
                 }
             }
@@ -203,6 +259,7 @@ public class BroadcastService {
         return BroadcastDto.builder()
                 .id(b.getId())
                 .name(b.getName())
+                .description(b.getDescription())
                 .createdBy(b.getCreatedBy())
                 .memberCount(broadcastMemberRepository.countByBroadcastId(b.getId()))
                 .avatarLetter(avatarLetter)

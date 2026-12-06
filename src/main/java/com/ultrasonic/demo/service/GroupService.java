@@ -23,7 +23,11 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -48,10 +52,11 @@ public class GroupService {
     }
 
     @Transactional
-    public Group createGroup(String name, List<UUID> initialMembers) {
+    public Group createGroup(String name, String description, List<UUID> initialMembers) {
         User currentUser = getCurrentUser();
         Group group = new Group();
         group.setName(name);
+        group.setDescription(description != null ? description.trim() : null);
         group.setCreatedBy(currentUser.getId());
         group = groupRepository.save(group);
 
@@ -151,6 +156,60 @@ public class GroupService {
         Message saved = messageRepository.save(message);
         saved.setSender(sender);
         return mapToResponseDto(saved);
+    }
+
+    public Map<String, Object> getGroupDetails(UUID groupId) {
+        Group group = groupRepository.findById(groupId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Group not found"));
+        List<GroupMember> members = groupMemberRepository.findByGroupId(groupId);
+        Map<String, Object> details = new HashMap<>();
+        details.put("id", group.getId());
+        details.put("name", group.getName());
+        details.put("description", group.getDescription());
+        details.put("createdBy", group.getCreatedBy());
+        details.put("memberCount", members.size());
+        return details;
+    }
+
+    @Transactional
+    public Map<String, Object> updateGroup(UUID groupId, String name, String description, List<UUID> memberIds) {
+        User currentUser = getCurrentUser();
+        Group group = groupRepository.findById(groupId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Group not found"));
+
+        if (group.getCreatedBy() == null || !group.getCreatedBy().equals(currentUser.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the room creator can edit this room");
+        }
+
+        if (name != null && !name.trim().isEmpty()) {
+            group.setName(name.trim());
+        }
+        if (description != null) {
+            group.setDescription(description.trim());
+        }
+        group = groupRepository.save(group);
+
+        if (memberIds != null) {
+            Set<UUID> desired = new HashSet<>(memberIds);
+            desired.add(group.getCreatedBy()); // creator always remains in room
+
+            List<GroupMember> currentMembers = groupMemberRepository.findByGroupId(groupId);
+            Set<UUID> currentIds = new HashSet<>();
+            for (GroupMember gm : currentMembers) {
+                currentIds.add(gm.getUserId());
+                if (!desired.contains(gm.getUserId())) {
+                    groupMemberRepository.delete(gm);
+                }
+            }
+
+            for (UUID uid : desired) {
+                if (uid != null && !currentIds.contains(uid)) {
+                    addMember(groupId, uid);
+                }
+            }
+        }
+
+        return getGroupDetails(groupId);
     }
 
     private MessageResponseDto mapToResponseDto(Message m) {

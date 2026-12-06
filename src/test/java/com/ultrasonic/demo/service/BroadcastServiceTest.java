@@ -101,13 +101,46 @@ class BroadcastServiceTest {
 
         BroadcastDto dto = broadcastService.createBroadcast(
                 "Project Team",
+                "Weekly updates",
                 List.of(sender.getId(), member1.getId(), member2.getId())
         );
 
         assertEquals(broadcastId, dto.getId());
         assertEquals("Project Team", dto.getName());
+        assertEquals("Weekly updates", dto.getDescription());
         assertEquals(2L, dto.getMemberCount());
         verify(broadcastMemberRepository, times(2)).save(any(BroadcastMember.class));
+    }
+
+    @Test
+    void updateBroadcast_byCreator_updatesDescriptionAndSyncsMembers() {
+        setAuthenticatedUser(sender);
+        UUID broadcastId = UUID.randomUUID();
+        Broadcast broadcast = new Broadcast();
+        broadcast.setId(broadcastId);
+        broadcast.setName("Old Team");
+        broadcast.setCreatedBy(sender.getId());
+
+        BroadcastMember bm1 = new BroadcastMember();
+        bm1.setBroadcastId(broadcastId);
+        bm1.setUserId(member1.getId());
+
+        when(broadcastRepository.findById(broadcastId)).thenReturn(Optional.of(broadcast));
+        when(broadcastRepository.save(any(Broadcast.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(broadcastMemberRepository.findByBroadcastId(broadcastId)).thenReturn(List.of(bm1));
+        when(broadcastMemberRepository.countByBroadcastId(broadcastId)).thenReturn(1L);
+
+        BroadcastDto updated = broadcastService.updateBroadcast(
+                broadcastId,
+                "Updated Team",
+                "Updated context",
+                List.of(member2.getId())
+        );
+
+        assertEquals("Updated Team", updated.getName());
+        assertEquals("Updated context", updated.getDescription());
+        verify(broadcastMemberRepository).delete(bm1);
+        verify(broadcastMemberRepository).save(argThat(bm -> bm.getUserId().equals(member2.getId())));
     }
 
     @Test

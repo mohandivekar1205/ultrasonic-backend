@@ -18,6 +18,9 @@ public class Broadcast {
     @Column(nullable = false, length = 100)
     private String name;
 
+    @Column(length = 500)
+    private String description;
+
     @Column(name = "created_by")
     private UUID createdBy;
 
